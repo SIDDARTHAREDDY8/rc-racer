@@ -39,7 +39,7 @@ This document outlines the software development plan for the RC Racer autonomous
 | 3.1 | `localization` | VEH.GNC.LOC | ⏳ Planned (spec to be written first). Step 1: the source refactor of `state_estimation` (drivers and fusion sources separate, `fusion_gates`; navigation design §12), then VO, the landmark catalogue and the tiers |
 | 3.2 | `mapping` | VEH.GNC.MAP | ⏳ Planned |
 | 3.3 | `planning-control` | VEH.GNC.PLN | ⏳ Planned |
-| 3.4 | `sim-stereo` | TST | 🚧 In progress: the sim side of the navigation design (§9): a hardware-synced stereo camera pair, textured ground and scattered unique features so visual odometry and place recognition have something to see, configurable camera timing, and camera fault injection for the gates. Before 3.1 (roadmap order, navigation design Decision 8) |
+| 3.4 | `sim-stereo` | TST | 🚧 In progress: the sim side of the navigation design (§9): a hardware-synced stereo camera pair, textured ground and scattered unique features so visual odometry and place recognition have something to see, configurable camera timing, and camera fault injection for the gates. Before 3.1 (roadmap order, navigation design Decision 8). **Manual check passed** (owner, 2026-11-28, `make sim`): ground, features and stereo pair look right, no flicker, driving unchanged; real-time factor 1.00 with the GUI, all cameras ~30 Hz |
 | 4.1 | `sim-steering-lag` | TST (DEV-04) | ⏳ Planned |
 | 4.2 | `motor-controller` | VEH.ACT.MC | ⏳ Planned |
 | 4.3 | `safety` | VEH.FDR.SAF | ⏳ Planned |
