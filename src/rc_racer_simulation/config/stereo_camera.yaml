@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2025 Anthony Tracy
+# SPDX-License-Identifier: MIT
+#
+# Simulated stereo camera pair (feature 3.4; navigation design §6).
+#
+# The real camera is not bought yet (owner, 2026-11-28: global shutter,
+# hardware synced, option B; open to C), so everything here is a
+# placeholder to match to it. Gazebo renders both cameras at the same sim
+# time, so the pair is hardware-synced with a global shutter; the timing of
+# a real camera (navigation design §6.5) is faked downstream, not here.
+
+baseline: 0.12          # m between the two optical centres (TBD: the bought camera)
+horizontal_fov: 1.5708  # rad (90 deg): between the 60 deg sim camera and the 105 deg lens (TBD)
+width: 640              # px
+height: 480             # px
+rate: 30.0              # Hz, both cameras
+format: R8G8B8          # colour: the cone detector needs colour (an OV9281 is mono)
+near: 0.05              # m, clip
+far: 100.0              # m, clip
+
+# Mount: the pair's midpoint, from base_link, pitched down like the mono camera.
+mount:
+  x: 0.21               # m forward (the mono camera is at 0.23)
+  z: 0.11               # m up
+  pitch: 0.1            # rad, down

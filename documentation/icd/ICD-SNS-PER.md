@@ -20,6 +20,9 @@ REQ-PER-001 … REQ-PER-005, REQ-TST-001 (simulator equivalence).
 | SNS-PER-01 | `/camera` | topic | `sensor_msgs/msg/Image` | SNS → PER | `camera_optical_link` | ≥ 10 Hz (sim: 30 Hz) | Sensor data |
 | SNS-PER-02 | `/camera_info` | topic | `sensor_msgs/msg/CameraInfo` | SNS → PER | `camera_optical_link` | with every image | Sensor data |
 | SNS-PER-03 | camera mount transform | TF (static) | `tf2_msgs/msg/TFMessage` | URDF → PER | `base_link` → `camera_link` → `camera_optical_link` | static | Transient local |
+| SNS-PER-04 | `/stereo/left/image_raw`, `/stereo/right/image_raw` | topic | `sensor_msgs/msg/Image` | SNS → PER, GNC | `stereo_<side>_optical_link` | ≥ 10 Hz (sim: 30 Hz), **both at once** | Sensor data |
+| SNS-PER-05 | `/stereo/left/camera_info`, `/stereo/right/camera_info` | topic | `sensor_msgs/msg/CameraInfo` | SNS → PER, GNC | `stereo_<side>_optical_link` | with every image | Sensor data |
+| SNS-PER-06 | stereo mount transform | TF (static) | `tf2_msgs/msg/TFMessage` | URDF → PER, GNC | `base_link` → `stereo_link` → `stereo_<side>_link` → `stereo_<side>_optical_link` | static | Transient local |
 
 ## 4. Item Details
 
@@ -41,6 +44,16 @@ REQ-PER-001 … REQ-PER-005, REQ-TST-001 (simulator equivalence).
 | `distortion_model`, `d` | `plumb_bob` or `equidistant` (fisheye) and its coefficients; all zero for a rectified or ideal image | Yes |
 
 The real IMX219 lenses are wide (200° in use, 105° low-distortion in testing; [Rc-Car-Design](Rc-Car-Design)), so the real `camera_info` will carry a fisheye model. The sim camera is an ideal pinhole: 640 × 480, 60° horizontal field of view, no distortion (DEV-08 in [ICD-VEH-TST](ICD-VEH-TST)).
+
+### SNS-PER-04, -05 the stereo pair (3.4; [navigation design](navigation-design) §6)
+
+| Field | Content | Required |
+| --- | --- | --- |
+| `header.stamp` | Capture time. A **synced pair carries the same stamp** on both images; a pair that isn't synced says so in the robot's configuration (`stereo.sync`, design §6.5), and its stamps are each camera's own | Yes |
+| right `camera_info.p[3]` | `Tx = -fx · baseline`: what stereo matchers (`stereo_image_proc`) read the baseline from. 0 on the left | Yes |
+| `camera_info.r`, `d` | Rectification and distortion of each camera; identity and zero for an ideal or rectified pair | Yes |
+
+The consumers of the pair are the stereo depth pipeline (in Sensing, design Decision 3) and the visual front end. Depth (`/stereo/points`) is added when the pipeline is.
 
 ## 5. Timing and Failure
 
@@ -64,3 +77,4 @@ No startup order is assumed.
 | Date | Change | Agreed by |
 | --- | --- | --- |
 | 2026-11-28 | Initial draft (2.2) | |
+| 2026-11-28 | Stereo pair SNS-PER-04..06 (3.4) | |

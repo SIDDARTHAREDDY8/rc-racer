@@ -40,7 +40,8 @@ install(DIRECTORY
 
 # Python support code (sensor noise models) and the sensor adapter node
 ament_python_install_package(${PROJECT_NAME})
-install(PROGRAMS scripts/sensor_adapter_node.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/sensor_adapter_node.py scripts/stereo_adapter_node.py
+  DESTINATION lib/${PROJECT_NAME})
 
 # Generate a Gazebo world for each course file (courses/<name>.yaml ->
 # worlds/<name>.world). The course file is the source of truth; worlds are
@@ -79,6 +80,11 @@ if(BUILD_TESTING)
 
   # Sensor noise models used by the sensor adapter (DEV-02)
   ament_add_pytest_test(test_sensor_noise test/test_sensor_noise.py
+    TIMEOUT 60
+  )
+
+  # Stereo pair calibration published by the stereo adapter (3.4)
+  ament_add_pytest_test(test_stereo test/test_stereo.py
     TIMEOUT 60
   )
 endif()
