@@ -32,7 +32,7 @@ from PIL import Image
 
 TEXTURE_SIZE = 1024     # px, square
 TILE_SIZE = 2.0         # m covered by one copy of the texture: 2 mm per pixel
-GROUND_SIZE = 100.0     # m, side of the ground mesh (the world's ground plane)
+GROUND_SIZE = 160.0     # m, side of the ground mesh: the course and the landmark ring around it
 SEED = 3                # fixed: the same ground on every build
 SPECTRUM_BETA = 1.8     # 1/f^beta: ~2 looks natural, lower is grainier
 PEBBLES = 1500

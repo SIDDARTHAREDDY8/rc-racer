@@ -693,6 +693,7 @@ The camera renders with OGRE 2; on machines without a GPU (e.g. CI) it uses soft
 - Each waypoint becomes an 18" orange cone built from primitives (works offline, no Fuel download). Cones are dynamic, so a car that bumps one moves it
 - Each obstacle becomes a static box or cylinder
 - The ground is **textured** (3.4): a dirt-and-grass texture with pebbles, generated from a fixed seed by `generate_ground.py` and repeated every 2 m on a mesh, so visual odometry has something to track. Visual only: the collision is still the plane, so the physics is unchanged. Its colours stay out of the cone detector's orange band
+- **Scattered features** (3.4), visual only so the physics is unchanged: 400 flat marks on the ground (breaking the texture's 2 m repetition) and 40 posts, trees and boulders in a ring outside the course, for place recognition. From a fixed seed, in hues well clear of cone orange. The template's origin marker and axis bars are removed from course worlds (the red bar is in the cone detector's colour band); `empty_course.world` keeps them
 
 Because the world is generated from the course file, the same file can later be loaded by the car as its course map, and tests can compare sim positions against it.
 

@@ -19,6 +19,11 @@ World layout:
   - Each obstacle is a static box or cylinder
   - The ground's visual is the textured mesh from generate_ground.py, so
     visual odometry has something to track; its collision stays the plane
+  - Scattered features (visual only, so the physics is unchanged): flat
+    marks on the ground, which break the texture's 2 m repetition, and
+    posts, trees and boulders in a ring outside the course, for place
+    recognition. From a fixed seed. The template's origin marker and axis
+    bars are removed (the red bar is in the cone detector's colour band)
 
 Usage:
   generate_course_world.py --course courses/practice_course.yaml \\
@@ -26,7 +31,9 @@ Usage:
 """
 
 import argparse
+import colorsys
 import math
+import random
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -201,6 +208,93 @@ def obstacle_model(obstacle, x, y):
 
 GROUND_URI = 'model://rc_racer_simulation/materials/ground'
 
+# Scattered features (3.4). Visual only: they add things to see, never
+# something to hit, so no physics or estimator result changes.
+FEATURE_SEED = 11
+GROUND_MARKS = 400
+GROUND_MARK_SIZE = (0.08, 0.6)       # m, diameter
+GROUND_EXTENT = 50.0                 # m: marks within +/- this (the ground mesh)
+LANDMARKS = 40
+LANDMARK_MARGIN = 8.0                # m outside the course's bounding box
+LANDMARK_RING = 12.0                 # m deep
+TEMPLATE_MARKERS = ('origin_marker', 'x_axis', 'y_axis')
+# Hue bands (degrees) the features may use: far from the cone detector's
+# orange (0-44 deg, OpenCV 0-22) and from red, which wraps next to it.
+FEATURE_HUES = ((70, 160), (180, 260), (270, 300))
+
+
+def feature_colour(rng):
+    """An RGBA string for a feature: grey, or a hue well clear of cone orange."""
+    if rng.random() < 0.4:
+        v = rng.uniform(0.15, 0.9)
+        return f'{v:.3f} {v:.3f} {v:.3f} 1'
+    lo, hi = rng.choice(FEATURE_HUES)
+    r, g, b = colorsys.hsv_to_rgb(rng.uniform(lo, hi) / 360.0, rng.uniform(0.3, 0.8),
+                                  rng.uniform(0.3, 0.9))
+    return f'{r:.3f} {g:.3f} {b:.3f} 1'
+
+
+def course_bounds(course):
+    """(min_x, min_y, max_x, max_y) of the start, waypoints and obstacles, in m."""
+    start = course['start']
+    points = [(0.0, 0.0)] + [local_position(i, start) for i in
+                             course['waypoints'] + course.get('obstacles', [])]
+    xs, ys = zip(*points)
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _visual(link, name, pose, geometry_tag, geometry, color):
+    visual = _sub(link, 'visual', name=name)
+    _sub(visual, 'pose', pose)
+    geom = _sub(_sub(visual, 'geometry'), geometry_tag)
+    for key, value in geometry.items():
+        _sub(geom, key, value)
+    material = _sub(visual, 'material')
+    _sub(material, 'ambient', color)
+    _sub(material, 'diffuse', color)
+
+
+def features_model(course, seed=FEATURE_SEED):
+    """One static, visual-only model with the scattered features."""
+    rng = random.Random(seed)
+    model = ET.Element('model', name='scattered_features')
+    _sub(model, 'static', 'true')
+    link = _sub(model, 'link', name='link')
+    for i in range(GROUND_MARKS):
+        x, y = (rng.uniform(-GROUND_EXTENT, GROUND_EXTENT) for _ in range(2))
+        radius = rng.uniform(*GROUND_MARK_SIZE) / 2.0
+        # Just above the ground, so it is drawn over it without flicker
+        _visual(link, f'mark_{i}', f'{x:.3f} {y:.3f} 0.002 0 0 0', 'cylinder',
+                {'radius': f'{radius:.3f}', 'length': 0.002}, feature_colour(rng))
+    min_x, min_y, max_x, max_y = course_bounds(course)
+    min_x, min_y = min_x - LANDMARK_MARGIN, min_y - LANDMARK_MARGIN
+    max_x, max_y = max_x + LANDMARK_MARGIN, max_y + LANDMARK_MARGIN
+    placed = 0
+    while placed < LANDMARKS:
+        x = rng.uniform(min_x - LANDMARK_RING, max_x + LANDMARK_RING)
+        y = rng.uniform(min_y - LANDMARK_RING, max_y + LANDMARK_RING)
+        if min_x <= x <= max_x and min_y <= y <= max_y:
+            continue  # inside the course: keep it clear
+        kind = rng.choice(('post', 'tree', 'boulder'))
+        colour = feature_colour(rng)
+        name = f'{kind}_{placed}'
+        if kind == 'post':
+            h = rng.uniform(1.0, 3.0)
+            _visual(link, name, f'{x:.3f} {y:.3f} {h / 2:.3f} 0 0 0', 'cylinder',
+                    {'radius': f'{rng.uniform(0.05, 0.2):.3f}', 'length': f'{h:.3f}'}, colour)
+        elif kind == 'tree':
+            h = rng.uniform(2.0, 5.0)
+            _visual(link, f'{name}_trunk', f'{x:.3f} {y:.3f} {h / 2:.3f} 0 0 0', 'cylinder',
+                    {'radius': '0.15', 'length': f'{h:.3f}'}, '0.35 0.3 0.25 1')
+            _visual(link, f'{name}_crown', f'{x:.3f} {y:.3f} {h:.3f} 0 0 0', 'sphere',
+                    {'radius': f'{rng.uniform(0.8, 1.8):.3f}'}, colour)
+        else:
+            size = ' '.join(f'{rng.uniform(0.4, 1.5):.3f}' for _ in range(3))
+            yaw = rng.uniform(0.0, math.pi)
+            _visual(link, name, f'{x:.3f} {y:.3f} 0.3 0 0 {yaw:.3f}', 'box', {'size': size}, colour)
+        placed += 1
+    return model
+
 
 def textured_ground(world):
     """Give the ground plane the textured mesh as its visual (collision unchanged)."""
@@ -242,6 +336,10 @@ def course_to_world(course, template_path):
     _sub(sc, 'heading_deg', 0)
 
     textured_ground(world)
+    for model in world.findall('model'):
+        if model.get('name') in TEMPLATE_MARKERS:
+            world.remove(model)
+    world.append(features_model(course))
     for waypoint in course['waypoints']:
         world.append(cone_model(f'cone_{waypoint["name"]}', *local_position(waypoint, start)))
     for obstacle in course.get('obstacles', []):
