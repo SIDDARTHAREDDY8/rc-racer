@@ -69,6 +69,17 @@ if(BUILD_TESTING)
   )
 
   # ---------------------------------------------------------------------------
+  # Stereo depth (3.4): stereo_image_proc on the simulated pair
+  # ---------------------------------------------------------------------------
+  # Validates: the ground's measured depth matches the camera geometry, so the
+  #            pair, its calibration and the textured ground work end to end
+  add_launch_test(
+    launch/test_stereo_depth.launch.py
+    TARGET test_stereo_depth
+    TIMEOUT 300
+  )
+
+  # ---------------------------------------------------------------------------
   # Subsystem Test (L2): state_estimation in simulation
   # ---------------------------------------------------------------------------
   # Validates: /odom vs ground truth over a ~100 m loop of the practice course

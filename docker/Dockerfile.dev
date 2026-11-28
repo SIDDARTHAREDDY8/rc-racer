@@ -45,6 +45,7 @@ RUN apt-get update && apt-get install -y \
     # Computer vision
     ros-humble-cv-bridge \
     ros-humble-image-transport \
+    ros-humble-stereo-image-proc \
     # Simulation (Gazebo Fortress - matches Dockerfile.simulation)
     ros-humble-ros-gz \
     ros-humble-ros-gz-sim \

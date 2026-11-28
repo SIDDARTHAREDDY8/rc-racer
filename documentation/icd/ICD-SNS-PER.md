@@ -69,6 +69,7 @@ No startup order is assumed.
 | Side | Test | Checks |
 | --- | --- | --- |
 | Provider (sim) | `test_simulation_smoke` | `/camera` publishes with `frame_id` in the TF tree (`test_sensor_frame_ids`) |
+| Provider (sim), stereo | `test_simulation_smoke` (TestStereoCamera), `test_stereo_depth` | The pair's stamps match, the baseline is in the right `camera_info` and the TF; `stereo_image_proc` measures the ground's true depth (3.4: 72 % of the ground 0.5–6 m away valid, median error 2.3 %) |
 | Provider (hardware) | `camera_driver`, Phase 5 | Calibration (`camera_info`) checked against a target |
 | Consumer | `object_detection` component tests | Runs from synthetic images and `camera_info` that follow this ICD, including stale and missing `camera_info` |
 
