@@ -161,6 +161,16 @@ class TestCourseToWorld:
             assert model is not None
             assert model.find('static').text == 'true'
 
+    def test_ground_is_textured_mesh_with_plane_collision(self, tmp_path):
+        ground = next(m for m in _world(tmp_path).findall('model')
+                      if m.get('name') == 'ground_plane')
+        visual = ground.find('link/visual')
+        assert visual.find('geometry/mesh/uri').text.endswith('materials/ground/ground.obj')
+        assert visual.find('material/pbr/metal/albedo_map').text.endswith(
+            'materials/ground/ground.png')
+        # Physics unchanged: the collision is still the infinite-friction plane
+        assert ground.find('link/collision/geometry/plane') is not None
+
     def test_unsupported_obstacle_shape(self, tmp_path):
         obstacles = [{'name': 'blob', 'shape': 'sphere', 'radius': 1,
                       'latitude': LAT0, 'longitude': LON0}]

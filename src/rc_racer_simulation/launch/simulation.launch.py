@@ -17,7 +17,9 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, Shutdown
+from launch.actions import (
+    AppendEnvironmentVariable, DeclareLaunchArgument, ExecuteProcess, Shutdown,
+)
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import (
     Command, LaunchConfiguration, PathJoinSubstitution, PythonExpression)
@@ -185,7 +187,13 @@ def generate_launch_description():
         }]
     )
 
+    # Gazebo resolves model://rc_racer_simulation/... (the textured ground,
+    # 3.4) against its resource path: add the share directory's parent
+    resource_path = AppendEnvironmentVariable(
+        'IGN_GAZEBO_RESOURCE_PATH', os.path.dirname(pkg_rc_racer_sim))
+
     return LaunchDescription([
+        resource_path,
         world_arg,
         use_sim_time_arg,
         headless_arg,

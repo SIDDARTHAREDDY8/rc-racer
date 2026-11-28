@@ -17,6 +17,8 @@ World layout:
     lat/lon, consistent with the course file
   - Each waypoint is an 18" orange traffic cone (dynamic, so it can be bumped)
   - Each obstacle is a static box or cylinder
+  - The ground's visual is the textured mesh from generate_ground.py, so
+    visual odometry has something to track; its collision stays the plane
 
 Usage:
   generate_course_world.py --course courses/practice_course.yaml \\
@@ -197,6 +199,30 @@ def obstacle_model(obstacle, x, y):
     return model
 
 
+GROUND_URI = 'model://rc_racer_simulation/materials/ground'
+
+
+def textured_ground(world):
+    """Give the ground plane the textured mesh as its visual (collision unchanged)."""
+    for model in world.findall('model'):
+        if model.get('name') != 'ground_plane':
+            continue
+        visual = model.find('link/visual')
+        for child in list(visual):
+            visual.remove(child)
+        geometry = _sub(visual, 'geometry')
+        _sub(_sub(geometry, 'mesh'), 'uri', f'{GROUND_URI}/ground.obj')
+        material = _sub(visual, 'material')
+        _sub(material, 'diffuse', '1 1 1 1')
+        _sub(material, 'specular', '0.05 0.05 0.05 1')
+        metal = _sub(_sub(material, 'pbr'), 'metal')
+        _sub(metal, 'albedo_map', f'{GROUND_URI}/ground.png')
+        _sub(metal, 'roughness', 1.0)
+        _sub(metal, 'metalness', 0.0)
+        return
+    raise ValueError('template world has no ground_plane model')
+
+
 def course_to_world(course, template_path):
     """Build the SDF world tree for a course from a template world."""
     tree = ET.parse(template_path)
@@ -215,6 +241,7 @@ def course_to_world(course, template_path):
     _sub(sc, 'elevation', start.get('elevation', 0.0))
     _sub(sc, 'heading_deg', 0)
 
+    textured_ground(world)
     for waypoint in course['waypoints']:
         world.append(cone_model(f'cone_{waypoint["name"]}', *local_position(waypoint, start)))
     for obstacle in course.get('obstacles', []):

@@ -40,7 +40,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import NavSatFix
+from sensor_msgs.msg import Image, NavSatFix
 
 SIM_SHARE = get_package_share_directory('rc_racer_simulation')
 sys.path.insert(0, os.path.join(SIM_SHARE, 'scripts'))
@@ -55,6 +55,11 @@ POSITION_TOLERANCE_M = 0.05
 UPRIGHT_TOLERANCE_RAD = 0.05
 # GPS antenna is mounted 0.1 m behind base_link; allow for that plus settling
 START_TOLERANCE_M = 0.5
+
+# The stereo camera must see texture to track on the ground (3.4): corners
+# in the bottom half of the left image, where only ground is in view
+GROUND_MIN_CORNERS = 100
+RESULTS_DIR = os.path.join('test_results', 'rc_racer_system_tests')
 
 POSE_RE = re.compile(r'\[\s*(\S+)\s+(\S+)\s+(\S+)\s*\]')
 
@@ -162,6 +167,43 @@ class TestCourseWorld(unittest.TestCase):
             {'latitude': fix.latitude, 'longitude': fix.longitude}, COURSE['start'])
         self.assertLess(math.hypot(east, north), START_TOLERANCE_M,
                         f'GPS reads {math.hypot(east, north):.2f} m from the course start')
+
+
+class TestGroundTexture(unittest.TestCase):
+    """The stereo camera sees trackable ground (3.4: visual odometry needs texture)."""
+
+    def test_stereo_sees_trackable_ground(self):
+        """Shi-Tomasi corners in the bottom half of the left stereo image."""
+        import cv2
+        import numpy as np
+
+        rclpy.init()
+        node = rclpy.create_node('test_ground_texture')
+        images = []
+        sub = node.create_subscription(
+            Image, '/stereo/left/image_raw', images.append, qos_profile_sensor_data)
+        try:
+            end = time.monotonic() + SENSOR_TIMEOUT_S
+            # Skip the first frames: the car is still settling onto the ground.
+            while len(images) < 30 and time.monotonic() < end:
+                rclpy.spin_once(node, timeout_sec=0.1)
+        finally:
+            node.destroy_subscription(sub)
+            node.destroy_node()
+            rclpy.shutdown()
+        self.assertTrue(images, 'No /stereo/left/image_raw within the timeout')
+        msg = images[-1]
+        rgb = np.frombuffer(bytes(msg.data), np.uint8).reshape(msg.height, msg.width, 3)
+        os.makedirs(RESULTS_DIR, exist_ok=True)
+        cv2.imwrite(os.path.join(RESULTS_DIR, 'course_world_stereo_left.png'),
+                    cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+        grey = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)[msg.height // 2:]
+        found = cv2.goodFeaturesToTrack(grey, 2000, 0.01, 5)
+        corners = 0 if found is None else len(found)
+        print(f'  ground corners in view          {corners}')
+        self.assertGreaterEqual(
+            corners, GROUND_MIN_CORNERS,
+            f'only {corners} corners on the ground: is the texture loading?')
 
 
 @launch_testing.post_shutdown_test()
