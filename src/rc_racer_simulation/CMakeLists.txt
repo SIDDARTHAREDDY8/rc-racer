@@ -40,7 +40,8 @@ install(DIRECTORY
 
 # Python support code (sensor noise models) and the sensor adapter node
 ament_python_install_package(${PROJECT_NAME})
-install(PROGRAMS scripts/sensor_adapter_node.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/sensor_adapter_node.py scripts/stereo_adapter_node.py
+  DESTINATION lib/${PROJECT_NAME})
 
 # Generate a Gazebo world for each course file (courses/<name>.yaml ->
 # worlds/<name>.world). The course file is the source of truth; worlds are
@@ -65,6 +66,22 @@ endforeach()
 add_custom_target(course_worlds ALL DEPENDS ${COURSE_WORLDS})
 install(FILES ${COURSE_WORLDS} DESTINATION share/${PROJECT_NAME}/worlds)
 
+# Textured ground for the course worlds (3.4): generated from a fixed seed,
+# so every build has the same ground. The worlds reference it as
+# model://rc_racer_simulation/materials/ground/... (the launch file adds the
+# share directory to Gazebo's resource path).
+set(GROUND_DIR ${CMAKE_CURRENT_BINARY_DIR}/materials/ground)
+add_custom_command(
+  OUTPUT ${GROUND_DIR}/ground.png ${GROUND_DIR}/ground.obj
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate_ground.py
+    --output-dir ${GROUND_DIR}
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate_ground.py
+  COMMENT "Generating the textured ground"
+)
+add_custom_target(ground ALL DEPENDS ${GROUND_DIR}/ground.png ${GROUND_DIR}/ground.obj)
+install(FILES ${GROUND_DIR}/ground.png ${GROUND_DIR}/ground.obj
+  DESTINATION share/${PROJECT_NAME}/materials/ground)
+
 # Testing
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -80,6 +97,17 @@ if(BUILD_TESTING)
   # Sensor noise models used by the sensor adapter (DEV-02)
   ament_add_pytest_test(test_sensor_noise test/test_sensor_noise.py
     TIMEOUT 60
+  )
+
+  # Stereo pair calibration published by the stereo adapter (3.4)
+  ament_add_pytest_test(test_stereo test/test_stereo.py
+    TIMEOUT 60
+  )
+
+  # Textured ground: tileable, trackable, never cone-coloured (3.4)
+  ament_add_pytest_test(test_generate_ground test/test_generate_ground.py
+    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/scripts
+    TIMEOUT 120
   )
 endif()
 

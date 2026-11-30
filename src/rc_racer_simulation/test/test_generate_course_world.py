@@ -3,15 +3,21 @@
 
 """Unit tests for scripts/generate_course_world.py."""
 
+import colorsys
 import math
 import os
+import xml.etree.ElementTree as ET
 
 import pytest
 import yaml
 
 from generate_course_world import (
     CONE_HEIGHT,
+    FEATURE_HUES,
+    LANDMARK_MARGIN,
+    course_bounds,
     course_to_world,
+    features_model,
     enu_to_geodetic,
     geodetic_to_enu,
     load_course,
@@ -161,6 +167,21 @@ class TestCourseToWorld:
             assert model is not None
             assert model.find('static').text == 'true'
 
+    def test_ground_is_textured_mesh_with_plane_collision(self, tmp_path):
+        ground = next(m for m in _world(tmp_path).findall('model')
+                      if m.get('name') == 'ground_plane')
+        visual = ground.find('link/visual')
+        assert visual.find('geometry/mesh/uri').text.endswith('materials/ground/ground.obj')
+        assert visual.find('material/pbr/metal/albedo_map').text.endswith(
+            'materials/ground/ground.png')
+        # Physics unchanged: the collision is still the infinite-friction plane
+        assert ground.find('link/collision/geometry/plane') is not None
+
+    def test_template_markers_removed(self, tmp_path):
+        names = {m.get('name') for m in _world(tmp_path).findall('model')}
+        assert not names & {'origin_marker', 'x_axis', 'y_axis'}
+        assert 'scattered_features' in names
+
     def test_unsupported_obstacle_shape(self, tmp_path):
         obstacles = [{'name': 'blob', 'shape': 'sphere', 'radius': 1,
                       'latitude': LAT0, 'longitude': LON0}]
@@ -175,3 +196,43 @@ def test_committed_courses_generate(course_file):
     world = course_to_world(course, TEMPLATE).getroot().find('world')
     cones = [m for m in world.findall('model') if m.get('name').startswith('cone_')]
     assert len(cones) == len(course['waypoints'])
+
+
+class TestScatteredFeatures:
+    """Visual-only features for VO and place recognition (3.4)."""
+
+    @pytest.fixture
+    def course(self, tmp_path):
+        return load_course(_write_course(tmp_path))
+
+    def test_same_features_on_every_build(self, course):
+        a, b = (ET.tostring(features_model(course)) for _ in range(2))
+        assert a == b
+
+    def test_visual_only(self, course):
+        model = features_model(course)
+        assert model.find('static').text == 'true'
+        assert not list(model.iter('collision'))
+        assert len(list(model.iter('visual'))) > 400
+
+    def test_landmarks_stay_out_of_the_course(self, course):
+        min_x, min_y, max_x, max_y = course_bounds(course)
+        for visual in features_model(course).iter('visual'):
+            if visual.get('name').startswith('mark_'):
+                continue
+            x, y = map(float, visual.find('pose').text.split()[:2])
+            inside = (min_x - LANDMARK_MARGIN < x < max_x + LANDMARK_MARGIN
+                      and min_y - LANDMARK_MARGIN < y < max_y + LANDMARK_MARGIN)
+            assert not inside, visual.get('name')
+
+    def test_no_feature_is_cone_coloured(self, course):
+        for visual in features_model(course).iter('visual'):
+            r, g, b, _ = map(float, visual.find('material/diffuse').text.split())
+            h, sat, _ = colorsys.rgb_to_hsv(r, g, b)
+            if sat < 0.05:
+                continue  # grey
+            hue = h * 360.0
+            assert any(lo <= hue <= hi for lo, hi in FEATURE_HUES) or visual.get(
+                'name').endswith('_trunk'), (visual.get('name'), hue)
+            # the cone detector needs saturation >= 120/255 = 0.47 in that band
+            assert not (hue <= 44.0 or hue >= 340.0) or sat < 0.45, visual.get('name')

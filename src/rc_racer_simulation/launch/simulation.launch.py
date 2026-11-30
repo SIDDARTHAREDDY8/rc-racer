@@ -17,7 +17,9 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, Shutdown
+from launch.actions import (
+    AppendEnvironmentVariable, DeclareLaunchArgument, ExecuteProcess, Shutdown,
+)
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import (
     Command, LaunchConfiguration, PathJoinSubstitution, PythonExpression)
@@ -127,6 +129,12 @@ def generate_launch_description():
             # Camera
             '/camera@sensor_msgs/msg/Image[ignition.msgs.Image',
             '/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
+            # Stereo pair (3.4): images straight to the ICD topics, calibration
+            # through the stereo adapter
+            '/sim/gazebo/stereo/left/image_raw@sensor_msgs/msg/Image[ignition.msgs.Image',
+            '/sim/gazebo/stereo/right/image_raw@sensor_msgs/msg/Image[ignition.msgs.Image',
+            '/sim/gazebo/stereo/left/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
+            '/sim/gazebo/stereo/right/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
             # Clock
             '/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock',
             # Ackermann drive: commands in (ROS -> gz), wheel odometry out (gz -> ROS)
@@ -148,6 +156,8 @@ def generate_launch_description():
             ('/navsat', '/sim/truth/navsat'),
             ('/wheel/odom', '/sim/truth/wheel_odom'),
             (dynamic_pose_topic, '/sim/truth/poses'),
+            ('/sim/gazebo/stereo/left/image_raw', '/stereo/left/image_raw'),
+            ('/sim/gazebo/stereo/right/image_raw', '/stereo/right/image_raw'),
         ],
         output='screen',
         parameters=[{'use_sim_time': LaunchConfiguration('use_sim_time')}]
@@ -165,7 +175,25 @@ def generate_launch_description():
         ]
     )
 
+    # Simulated stereo camera driver: publishes the pair's calibration (3.4)
+    stereo_adapter = Node(
+        package='rc_racer_simulation',
+        executable='stereo_adapter_node.py',
+        name='stereo_adapter',
+        output='screen',
+        parameters=[{
+            'stereo_config': os.path.join(pkg_rc_racer_sim, 'config', 'stereo_camera.yaml'),
+            'use_sim_time': LaunchConfiguration('use_sim_time'),
+        }]
+    )
+
+    # Gazebo resolves model://rc_racer_simulation/... (the textured ground,
+    # 3.4) against its resource path: add the share directory's parent
+    resource_path = AppendEnvironmentVariable(
+        'IGN_GAZEBO_RESOURCE_PATH', os.path.dirname(pkg_rc_racer_sim))
+
     return LaunchDescription([
+        resource_path,
         world_arg,
         use_sim_time_arg,
         headless_arg,
@@ -176,4 +204,5 @@ def generate_launch_description():
         spawn_robot,
         gz_bridge,
         sensor_adapter,
+        stereo_adapter,
     ])

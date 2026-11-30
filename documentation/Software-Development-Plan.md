@@ -36,9 +36,10 @@ This document outlines the software development plan for the RC Racer autonomous
 | 2.4 | `slip-handling` | VEH.GNC.SE, TST (DEV-07) | ✅ Done: merged 2026-11-24 (PR #15). Sim IMU sees impacts; VAL-006, -017, -019 pass, VAL-004 restored; VAL-018 moves to 2.5 |
 | 2.5 | `lateral-velocity` | VEH.GNC.SE | ✅ Done: merged 2026-11-27 (PR #16). Sideways velocity in the state, no-slip pseudo-measurement relaxed in slides, forward speed from the turn; VAL-018 error halved but still expected-fail (#11, spec Open Item 7) |
 | 3.0 | `navigation-design` | VEH.GNC, VEH.PER, VEH.SNS | ✅ Done: design before building (`documentation/design/navigation-design.md`): the localization tiers (dead reckoning, stereo or monocular visual odometry, SLAM against a mapping run) and the gates between them; stereo camera sync options; decisions 1–10. The detailed specs for 3.1 and 3.2 are each written as the first step of their feature (owner, 2026-11-29) |
-| 3.1 | `localization` | VEH.GNC.LOC | ⏳ Planned (spec to be written first). Step 1: the source refactor of `state_estimation` (drivers and fusion sources separate, `fusion_gates`; navigation design §12), then VO, the landmark catalogue and the tiers |
+| 3.1 | `localization` | VEH.GNC.LOC | ⏳ Planned (spec to be written first). Step 1: the source refactor of `state_estimation` (drivers and fusion sources separate, `fusion_gates`; navigation design §12), then VO, the landmark catalogue and the tiers. Also the sim's camera timing (pair offset, rolling shutter; navigation design §6.5) and camera fault injection (black or frozen frames, delays) for the gates, moved here from 3.4 |
 | 3.2 | `mapping` | VEH.GNC.MAP | ⏳ Planned (spec to be written first, from the navigation design) |
 | 3.3 | `planning-control` | VEH.GNC.PLN | ⏳ Planned |
+| 3.4 | `sim-stereo` | TST | ✅ Done: the sim side of the navigation design (§9): a hardware-synced stereo camera pair, textured ground and scattered unique features so visual odometry and place recognition have something to see, and a system test that stereo depth from the pair matches the geometry (`test_stereo_depth`: 72 % of the ground 0.5–6 m with depth, median error 2.3 %). Camera timing and fault injection moved to 3.1 (owner, 2026-11-29). Before 3.1 (roadmap order, navigation design Decision 8). **Manual check passed** (owner, 2026-11-28, `make sim`): ground, features and stereo pair look right, no flicker, driving unchanged; real-time factor 1.00 with the GUI, all cameras ~30 Hz |
 | 4.1 | `sim-steering-lag` | TST (DEV-04) | ⏳ Planned |
 | 4.2 | `motor-controller` | VEH.ACT.MC | ⏳ Planned |
 | 4.3 | `safety` | VEH.FDR.SAF | ⏳ Planned |
@@ -691,6 +692,8 @@ The camera renders with OGRE 2; on machines without a GPU (e.g. CI) it uses soft
 - The start point is the world origin (`spherical_coordinates`); the car spawns there facing east (+X)
 - Each waypoint becomes an 18" orange cone built from primitives (works offline, no Fuel download). Cones are dynamic, so a car that bumps one moves it
 - Each obstacle becomes a static box or cylinder
+- The ground is **textured** (3.4): a dirt-and-grass texture with pebbles, generated from a fixed seed by `generate_ground.py` and repeated every 2 m on a mesh, so visual odometry has something to track. Visual only: the collision is still the plane, so the physics is unchanged. Its colours stay out of the cone detector's orange band
+- **Scattered features** (3.4), visual only so the physics is unchanged: 400 flat marks on the ground (breaking the texture's 2 m repetition) and 40 posts, trees and boulders in a ring outside the course, for place recognition. From a fixed seed, in hues well clear of cone orange. The template's origin marker and axis bars are removed from course worlds (the red bar is in the cone detector's colour band); `empty_course.world` keeps them
 
 Because the world is generated from the course file, the same file can later be loaded by the car as its course map, and tests can compare sim positions against it.
 

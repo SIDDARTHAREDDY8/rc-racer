@@ -43,6 +43,9 @@
   <test_depend>diagnostic_msgs</test_depend>
   <test_depend>std_srvs</test_depend>
   <test_depend>python3-yaml</test_depend>
+  <test_depend>python3-numpy</test_depend>
+  <test_depend>stereo_msgs</test_depend>
+  <test_depend>stereo_image_proc</test_depend>
 
   <!-- Simulation dependencies (Gazebo Fortress) -->
   <test_depend>rc_racer_simulation</test_depend>

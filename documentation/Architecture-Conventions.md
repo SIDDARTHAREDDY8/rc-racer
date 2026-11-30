@@ -39,6 +39,9 @@ This section is the **TF registry**: the authoritative list of frames, of which 
 | `gps_link` | GNSS antenna phase centre | Body axes | `/navsat` data. The antenna's offset from `base_footprint` (lever arm) matters when turning |
 | `camera_link` | Camera body | Body axes, pitched down 0.1 rad | Camera mount |
 | `camera_optical_link` | Camera optical centre | **Optical**: Z forward (out of lens), X right, Y down | `/camera`, `/camera_info` image data |
+| `stereo_link` | Midpoint of the stereo pair | Body axes, pitched down 0.1 rad | Stereo mount (3.4; `config/stereo_camera.yaml`) |
+| `stereo_left_link`, `stereo_right_link` | Each stereo camera's body, ± baseline/2 to the left and right | Body axes | |
+| `stereo_left_optical_link`, `stereo_right_optical_link` | Each stereo camera's optical centre | **Optical** | `/stereo/<side>/image_raw`, `/stereo/<side>/camera_info` |
 | `*_steering_link` | Front kingpins | Rotates about Z with steering angle | Visualisation |
 | `*_wheel_link` | Wheel centres | Rotates about Y with wheel spin | Visualisation |
 
@@ -53,6 +56,9 @@ map                                        world, ENU, origin = course start
                 ├── gps_link               (-0.10 m back, +0.10 m up)
                 ├── camera_link            (+0.23 m fwd, +0.07 m up, pitched down 0.1 rad)
                 │    └── camera_optical_link   (rotated to Z-forward / X-right / Y-down)
+                ├── stereo_link            (+0.21 m fwd, +0.11 m up, pitched down 0.1 rad)
+                │    ├── stereo_left_link  ── stereo_left_optical_link    (+baseline/2 left)
+                │    └── stereo_right_link ── stereo_right_optical_link   (baseline/2 right)
                 ├── front_left_steering_link   ── front_left_wheel_link
                 ├── front_right_steering_link  ── front_right_wheel_link
                 ├── rear_left_wheel_link
@@ -85,6 +91,7 @@ Every message's `header.frame_id` must name a frame in this tree.
 | `/imu` | `imu_link` | |
 | `/navsat` | `gps_link` | Position is WGS84; frame says where the antenna is on the car |
 | `/camera`, `/camera_info` | `camera_optical_link` | Optical convention |
+| `/stereo/<side>/image_raw`, `/stereo/<side>/camera_info` | `stereo_<side>_optical_link` | Optical convention; the right `camera_info` carries the baseline (`P[3] = -fx·B`) |
 | `/wheel/odom` | `odom`, child `base_footprint` | Topic only, no TF |
 | `/odom` | `odom`, child `base_footprint` | Published with the matching TF |
 

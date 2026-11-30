@@ -1,0 +1,80 @@
+<?xml version="1.0"?>
+<!-- SPDX-FileCopyrightText: 2025 Anthony Tracy -->
+<!-- SPDX-License-Identifier: MIT -->
+<!--
+  RC Racer stereo camera pair - Gazebo Fortress (feature 3.4)
+
+  Two cameras, left and right of the pair's midpoint (stereo_link), from
+  config/stereo_camera.yaml. Each has a body frame (X forward) and an
+  optical frame (Z forward, X right, Y down). Gazebo publishes noise-free
+  images on /sim/gazebo/stereo/<side>/...; the stereo adapter
+  (scripts/stereo_adapter_node.py) publishes the ICD-SNS-PER topics.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="stereo_side" params="side y cfg">
+    <link name="stereo_${side}_link">
+      <visual>
+        <geometry>
+          <box size="0.02 0.03 0.03"/>
+        </geometry>
+        <material name="black">
+          <color rgba="0.1 0.1 0.1 1.0"/>
+        </material>
+      </visual>
+      <inertial>
+        <mass value="0.02"/>
+        <inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00001"/>
+      </inertial>
+    </link>
+    <joint name="stereo_${side}_joint" type="fixed">
+      <parent link="stereo_link"/>
+      <child link="stereo_${side}_link"/>
+      <origin xyz="0 ${y} 0" rpy="0 0 0"/>
+    </joint>
+    <link name="stereo_${side}_optical_link"/>
+    <joint name="stereo_${side}_optical_joint" type="fixed">
+      <parent link="stereo_${side}_link"/>
+      <child link="stereo_${side}_optical_link"/>
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+
+    <gazebo reference="stereo_${side}_link">
+      <sensor name="stereo_${side}_sensor" type="camera">
+        <ignition_frame_id>stereo_${side}_optical_link</ignition_frame_id>
+        <always_on>true</always_on>
+        <update_rate>${cfg['rate']}</update_rate>
+        <topic>sim/gazebo/stereo/${side}/image_raw</topic>
+        <camera>
+          <horizontal_fov>${cfg['horizontal_fov']}</horizontal_fov>
+          <image>
+            <width>${cfg['width']}</width>
+            <height>${cfg['height']}</height>
+            <format>${cfg['format']}</format>
+          </image>
+          <clip>
+            <near>${cfg['near']}</near>
+            <far>${cfg['far']}</far>
+          </clip>
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:macro name="rc_racer_stereo_camera">
+    <xacro:property name="cfg"
+      value="${xacro.load_yaml('$(find rc_racer_simulation)/config/stereo_camera.yaml')}"/>
+
+    <!-- The pair's midpoint; the cameras are +/- baseline/2 to its left and right -->
+    <link name="stereo_link"/>
+    <joint name="stereo_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="stereo_link"/>
+      <origin xyz="${cfg['mount']['x']} 0 ${cfg['mount']['z']}" rpy="0 ${cfg['mount']['pitch']} 0"/>
+    </joint>
+
+    <xacro:stereo_side side="left" y="${cfg['baseline'] / 2}" cfg="${cfg}"/>
+    <xacro:stereo_side side="right" y="${-cfg['baseline'] / 2}" cfg="${cfg}"/>
+  </xacro:macro>
+
+</robot>

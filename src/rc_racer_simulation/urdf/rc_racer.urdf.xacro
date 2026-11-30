@@ -25,6 +25,7 @@
   <xacro:include filename="$(find rc_racer_simulation)/urdf/chassis.urdf.xacro"/>
   <xacro:include filename="$(find rc_racer_simulation)/urdf/wheels.urdf.xacro"/>
   <xacro:include filename="$(find rc_racer_simulation)/urdf/sensors.urdf.xacro"/>
+  <xacro:include filename="$(find rc_racer_simulation)/urdf/stereo_camera.urdf.xacro"/>
 
   <!-- Robot Parameters (from Rc-Car-Design.md) -->
   <xacro:property name="wheelbase" value="0.384"/>
@@ -45,6 +46,7 @@
   <xacro:rc_racer_chassis/>
   <xacro:rc_racer_wheels/>
   <xacro:rc_racer_sensors/>
+  <xacro:rc_racer_stereo_camera/>
 
   <!-- Ground truth of the body's own motion (ICD-VEH-TST VEH-TST-08), stamped:
        pose and velocity of base_footprint, whatever the wheels do. The

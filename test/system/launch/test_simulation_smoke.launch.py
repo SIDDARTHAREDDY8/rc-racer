@@ -73,7 +73,17 @@ SENSOR_FRAMES = {
     '/navsat': (NavSatFix, 'gps_link'),
     '/camera': (Image, 'camera_optical_link'),
     '/camera_info': (CameraInfo, 'camera_optical_link'),
+    '/stereo/left/image_raw': (Image, 'stereo_left_optical_link'),
+    '/stereo/right/image_raw': (Image, 'stereo_right_optical_link'),
+    '/stereo/left/camera_info': (CameraInfo, 'stereo_left_optical_link'),
+    '/stereo/right/camera_info': (CameraInfo, 'stereo_right_optical_link'),
 }
+
+STEREO = yaml.safe_load(open(os.path.join(
+    get_package_share_directory('rc_racer_simulation'), 'config', 'stereo_camera.yaml'
+)))
+STEREO_SYNC_WINDOW_S = 3.0   # wall time to collect stamps from both cameras
+STEREO_MIN_MATCHED = 0.8     # share of left frames with a right frame of the same stamp
 
 # Drive tests: command (DRIVE_SPEED, turn rate) for DRIVE_TIME_S of SIM time and
 # compare against Gazebo ground truth. Tolerances allow for the acceleration
@@ -187,6 +197,66 @@ class TestSimulationSensors(SimulationTestCase):
         self.assertEqual(msg.width, 640)
         self.assertEqual(msg.height, 480)
         self.assertEqual(len(msg.data), msg.step * msg.height)
+
+
+class TestStereoCamera(SimulationTestCase):
+    """The simulated stereo pair (3.4): synced, calibrated as a pair."""
+
+    def test_stereo_images_valid(self):
+        """Both cameras publish images at the configured resolution."""
+        for side in ('left', 'right'):
+            with self.subTest(side=side):
+                msg = self._wait_for_message(Image, f'/stereo/{side}/image_raw')
+                self.assertEqual(msg.width, STEREO['width'])
+                self.assertEqual(msg.height, STEREO['height'])
+                self.assertEqual(len(msg.data), msg.step * msg.height)
+
+    def test_stereo_pair_is_synced(self):
+        """Left and right frames carry the same stamps: hardware-synced (§6.1)."""
+        stamps = {'left': set(), 'right': set()}
+        subs = [
+            self.node.create_subscription(
+                Image, f'/stereo/{side}/image_raw',
+                lambda msg, side=side: stamps[side].add(
+                    (msg.header.stamp.sec, msg.header.stamp.nanosec)),
+                qos_profile_sensor_data)
+            for side in stamps
+        ]
+        try:
+            self._wait_for_message(Image, '/stereo/left/image_raw')
+            end = time.monotonic() + STEREO_SYNC_WINDOW_S
+            while time.monotonic() < end:
+                rclpy.spin_once(self.node, timeout_sec=0.05)
+        finally:
+            for sub in subs:
+                self.node.destroy_subscription(sub)
+        self.assertGreater(len(stamps['left']), 5, 'too few left frames to judge sync')
+        # The last few frames of each side may be cut off by the window.
+        matched = len(stamps['left'] & stamps['right']) / len(stamps['left'])
+        self.assertGreaterEqual(
+            matched, STEREO_MIN_MATCHED,
+            f'only {matched:.0%} of left frames have a right frame with the same stamp')
+
+    def test_stereo_baseline(self):
+        """The right camera's projection and the TF both give the configured baseline."""
+        info = self._wait_for_message(CameraInfo, '/stereo/right/camera_info')
+        self.assertAlmostEqual(-info.p[3] / info.p[0], STEREO['baseline'], places=6)
+        left = self._wait_for_message(CameraInfo, '/stereo/left/camera_info')
+        self.assertEqual(left.p[3], 0.0)
+
+        tf_buffer = Buffer()
+        TransformListener(tf_buffer, self.node)
+        end = time.monotonic() + 10.0
+        while (not tf_buffer.can_transform(
+                'stereo_left_optical_link', 'stereo_right_optical_link', Time())
+               and time.monotonic() < end):
+            rclpy.spin_once(self.node, timeout_sec=0.1)
+        t = tf_buffer.lookup_transform(
+            'stereo_left_optical_link', 'stereo_right_optical_link', Time()).transform
+        # In the optical convention the right camera is +X of the left one.
+        self.assertAlmostEqual(t.translation.x, STEREO['baseline'], places=6)
+        self.assertAlmostEqual(t.translation.y, 0.0, places=6)
+        self.assertAlmostEqual(t.translation.z, 0.0, places=6)
 
 
 class TestSensorNoise(SimulationTestCase):
